@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Live Location Chat</title>
+  
+  <!-- Leaflet CSS (OpenStreetMap) -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #d1d7db;
+      display: flex;
+      justify-content: center;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Login Screen */
+    .login-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(180deg, #00a884 30%, #d1d7db 30%);
+    }
+
+    .login-card {
+      background: #ffffff;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      width: 90%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .login-card h2 {
+      color: #008069;
+    }
+
+    .login-card p {
+      font-size: 0.85rem;
+      color: #667781;
+    }
+
+    .login-card input {
+      padding: 0.75rem;
+      border: 1px solid #d1d7db;
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    .login-card input:focus {
+      border-color: #008069;
+    }
+
+    .login-card button {
+      padding: 0.85rem;
+      background-color: #008069;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    /* Main App Layout */
+    .app-shell {
+      display: none;
+      width: 100vw;
+      max-width: 650px;
+      height: 100vh;
+      background: #efeae2;
+      flex-direction: column;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    }
+
+    /* Header */
+    .chat-header {
+      background-color: #008069;
+      color: white;
+      padding: 0.75rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .peer-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background-color: #25d366;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+
+    .peer-info h3 {
+      font-size: 1rem;
+    }
+
+    .status {
+      font-size: 0.75rem;
+      color: #a7f3d0;
+    }
+
+    .tab-buttons {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .tab-buttons button {
+      background: rgba(255, 255, 255, 0.18);
+      color: white;
+      border: none;
+      padding: 0.45rem 0.85rem;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .tab-buttons button.active {
+      background: white;
+      color: #008069;
+      font-weight: 600;
+    }
+
+    /* Privacy & Controls Bar */
+    .privacy-bar {
+      background-color: #f0f2f5;
+      padding: 0.55rem 1rem;
+      border-bottom: 1px solid #d1d7db;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      color: #3b4a54;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .sim-btn {
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .sim-btn.active {
+      background: #25d366;
+      color: white;
+      border-color: #25d366;
+    }
+
+    .error-banner {
+      display: none;
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 0.45rem 1rem;
+      font-size: 0.8rem;
+    }
+
+    /* Chat View */
+    .chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .messages-list {
+      flex: 1;
+      padding: 1rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .system-message {
+      align-self: center;
+      background: #e1f3fb;
+      color: #54656f;
+      font-size: 0.75rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .message-bubble {
+      max-width: 75%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1);
+    }
+
+    .message-bubble.sent {
+      align-self: flex-end;
+      background-color: #d9fdd3;
+    }
+
+    .message-bubble.received {
+      align-self: flex-start;
+      background-color: #ffffff;
+    }
+
+    .sender-name {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #008069;
+      margin-bottom: 0.15rem;
+    }
+
+    .message-text {
+      font-size: 0.95rem;
+      color: #111b21;
+      word-wrap: break-word;
+    }
+
+    .message-time {
+      font-size: 0.65rem;
+      color: #667781;
+      text-align: right;
+      margin-top: 0.2rem;
+    }
+
+    .message-input-bar {
+      background: #f0f2f5;
+      padding: 0.6rem 0.8rem;
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .message-input-bar input {
+      flex: 1;
+      padding: 0.65rem 1rem;
+      border: none;
+      border-radius: 20px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .message-input-bar button {
+      background: #008069;
+      color: white;
+      border: none;
+      padding: 0 1.25rem;
+      border-radius: 20px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Map View */
+    .map-container {
+      display: none;
+      flex: 1;
+      position: relative;
+      background: #e5e7eb;
+    }
+
+    #map {
+      height: 100%;
+      width: 100%;
+      z-index: 1;
+    }
+
+    .map-overlay-notice {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 0.45rem 0.9rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      color: #111b21;
+      pointer-events: none;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. LOGIN SCREEN -->
+  <div class="login-container" id="loginScreen">
+    <form class="login-card" id="loginForm">
+      <h2>WhatsApp Live</h2>
+      <p>Dkhel smitek o code dyal l-room (fte7 2 onglets b nefs l-code bach t-testi).</p>
+      <input type="text" id="nicknameInput" placeholder="Smitek (e.g. Sajid)" required />
+      <input type="text" id="roomInput" value="ROOM123" placeholder="Room Code" required />
+      <button type="submit">Start Chatting</button>
+    </form>
+  </div>
+
+  <!-- 2. MAIN CHAT & MAP APP -->
+  <div class="app-shell" id="appShell">
+    <header class="chat-header">
+      <div class="peer-info">
+        <div class="avatar" id="peerAvatar">?</div>
+        <div>
+          <h3 id="peerName">Room: ROOM123</h3>
+          <div class="status" id="peerStatus">● Online</div>
+        </div>
+      </div>
+
+      <div class="tab-buttons">
+        <button id="btnChatTab" class="active" onclick="switchTab('chat')">Chat</button>
+        <button id="btnMapTab" onclick="switchTab('map')">Live Map <span id="mapCount"></span></button>
+      </div>
+    </header>
+
+    <!-- Privacy & Location Controls -->
+    <div class="privacy-bar">
+      <label class="toggle-label">
+        <input type="checkbox" id="shareLocationToggle" />
+        <span>Share my live location</span>
+      </label>
+
+      <label class="toggle-label" title="Use fake GPS if your device has no GPS">
+        <input type="checkbox" id="mockGpsToggle" />
+        <span>Mock GPS</span>
+      </label>
+
+      <button type="button" class="sim-btn" id="simFriendBtn" onclick="toggleSimulatedFriend()">
+        + Simulate Friend
+      </button>
+    </div>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <!-- Chat Tab -->
+    <div class="chat-container" id="chatView">
+      <div class="messages-list" id="messagesList"></div>
+      <form class="message-input-bar" id="messageForm">
+        <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" />
+        <button type="submit">Send</button>
+      </form>
+    </div>
+
+    <!-- Map Tab -->
+    <div class="map-container" id="mapView">
+      <div class="map-overlay-notice" id="mapNotice">
+        Location sharing is OFF. Enable "Share my live location" or "+ Simulate Friend".
+      </div>
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    // App State
+    const myId = 'user_' + Math.random().toString(36).substring(2, 9);
+    let myNickname = '';
+    let roomCode = '';
+    let channel = null;
+
+    let watchId = null;
+    let mockInterval = null;
+    let simFriendInterval = null;
+    let isSimFriendActive = false;
+
+    // Store active locations: { userId: { nickname, lat, lng, updatedAt } }
+    const activeLocations = {};
+    const mapMarkers = {};
+    let map = null;
+
+    // DOM Elements
+    const loginScreen = document.getElementById('loginScreen');
+    const appShell = document.getElementById('appShell');
+    const messagesList = document.getElementById('messagesList');
+    const shareToggle = document.getElementById('shareLocationToggle');
+    const mockToggle = document.getElementById('mockGpsToggle');
+    const errorBanner = document.getElementById('errorBanner');
+
+    // 1. Handle Login / Join Room
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      myNickname = document.getElementById('nicknameInput').value.trim();
+      roomCode = document.getElementById('roomInput').value.trim().toUpperCase();
+      if (!myNickname || !roomCode) return;
+
+      loginScreen.style.display = 'none';
+      appShell.style.display = 'flex';
+      document.getElementById('peerName').textContent = `Room: ${roomCode}`;
+      document.getElementById('peerAvatar').textContent = myNickname[0].toUpperCase();
+
+      // Connect tabs in the same browser using BroadcastChannel
+      channel = new BroadcastChannel('whatsapp_live_' + roomCode);
+      channel.onmessage = (event) => handleIncomingEvent(event.data);
+
+      addSystemMessage(`You joined room "${roomCode}" as ${myNickname}.`);
+      broadcast({ type: 'join', senderId: myId, nickname: myNickname });
+    });
+
+    // 2. Send Chat Message
+    document.getElementById('messageForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const msgData = {
+        type: 'chat',
+        senderId: myId,
+        sender: myNickname,
+        text,
+        time: getCurrentTime()
+      };
+
+      renderMessage(msgData, true);
+      broadcast(msgData);
+      input.value = '';
+
+      // If Simulated Friend is ON, auto-reply after 1 second
+      if (isSimFriendActive) {
+        setTimeout(() => {
+          renderMessage({
+            sender: 'Friend (Bot)',
+            text: `Wslatni: "${text}" 👍 Chouf l-Live Map!`,
+            time: getCurrentTime()
+          }, false);
+        }, 1000);
+      }
+    });
+
+    // 3. Handle Events from Other Tabs
+    function handleIncomingEvent(data) {
+      if (data.senderId === myId) return;
+
+      if (data.type === 'join') {
+        addSystemMessage(`${data.nickname} joined the chat.`);
+        document.getElementById('peerName').textContent = data.nickname;
+        document.getElementById('peerAvatar').textContent = data.nickname[0].toUpperCase();
+        // Send back my presence & location if sharing
+        broadcast({ type: 'presence', senderId: myId, nickname: myNickname });
+        if (activeLocations[myId]) {
+          broadcast({ type: 'location', senderId: myId, ...activeLocations[myId] });
+        }
+      } 
+      else if (data.type === 'presence') {
+        document.getElementById('peerName').textContent = data.nickname;
+        document.getElementById('peerAvatar').textContent = data.nickname[0].toUpperCase();
+      }
+      else if (data.type === 'chat') {
+        renderMessage(data, false);
+      } 
+      else if (data.type === 'location') {
+        updateUserLocation(data.senderId, data.nickname, data.lat, data.lng, data.updatedAt);
+      } 
+      else if (data.type === 'stop_location') {
+        removeUserLocation(data.senderId);
+      }
+    }
+
+    function broadcast(payload) {
+      if (channel) channel.postMessage(payload);
+    }
+
+    // 4. Privacy & Live Location Toggle
+    shareToggle.addEventListener('change', () => {
+      errorBanner.style.display = 'none';
+
+      if (shareToggle.checked) {
+        if (mockToggle.checked) {
+          startMockLocation();
+        } else {
+          startRealGeolocation();
+        }
+      } else {
+        stopMyLocationSharing();
+      }
+    });
+
+    mockToggle.addEventListener('change', () => {
+      if (shareToggle.checked) {
+        stopMyLocationSharing(false);
+        if (mockToggle.checked) startMockLocation();
+        else startRealGeolocation();
+      }
+    });
+
+    function startRealGeolocation() {
+      if (!('geolocation' in navigator)) {
+        showError('Geolocation is not supported by your browser. Try checking "Mock GPS".');
+        shareToggle.checked = false;
+        return;
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          publishMyCoords(pos.coords.latitude, pos.coords.longitude);
+        },
+        (err) => {
+          showError(`GPS Error (${err.message}). Check "Mock GPS" to test with simulated coordinates.`);
+          shareToggle.checked = false;
+          stopMyLocationSharing();
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function startMockLocation() {
+      // Starts near Tangier / Gueznaia and moves slightly every 2.5 seconds
+      let lat = 35.7245;
+      let lng = -5.8931;
+      publishMyCoords(lat, lng);
+
+      mockInterval = setInterval(() => {
+        lat += (Math.random() - 0.45) * 0.0006;
+        lng += (Math.random() - 0.45) * 0.0006;
+        publishMyCoords(lat, lng);
+      }, 2500);
+    }
+
+    function publishMyCoords(lat, lng) {
+      const updatedAt = getCurrentTime(true);
+      updateUserLocation(myId, `${myNickname} (You)`, lat, lng, updatedAt);
+      broadcast({
+        type: 'location',
+        senderId: myId,
+        nickname: myNickname,
+        lat,
+        lng,
+        updatedAt
+      });
+    }
+
+    function stopMyLocationSharing(notify = true) {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (mockInterval !== null) {
+        clearInterval(mockInterval);
+        mockInterval = null;
+      }
+      removeUserLocation(myId);
+      if (notify) {
+        broadcast({ type: 'stop_location', senderId: myId });
+      }
+    }
+
+    // Stop sharing immediately if tab is closed
+    window.addEventListener('beforeunload', () => {
+      stopMyLocationSharing(true);
+    });
+
+    // 5. Simulated Friend (for single-window testing)
+    function toggleSimulatedFriend() {
+      const btn = document.getElementById('simFriendBtn');
+      isSimFriendActive = !isSimFriendActive;
+
+      if (isSimFriendActive) {
+        btn.classList.add('active');
+        btn.textContent = '✓ Friend Active';
+        document.getElementById('peerName').textContent = 'Friend (Simulated)';
+        document.getElementById('peerAvatar').textContent = 'F';
+        addSystemMessage('Friend (Simulated) joined & started sharing live location.');
+
+        let fLat = 35.7265;
+        let fLng = -5.8905;
+        updateUserLocation('sim_friend', 'Friend (Simulated)', fLat, fLng, getCurrentTime(true));
+
+        simFriendInterval = setInterval(() => {
+          fLat += (Math.random() - 0.48) * 0.0007;
+          fLng += (Math.random() - 0.48) * 0.0007;
+          updateUserLocation('sim_friend', 'Friend (Simulated)', fLat, fLng, getCurrentTime(true));
+        }, 2500);
+      } else {
+        btn.classList.remove('active');
+        btn.textContent = '+ Simulate Friend';
+        clearInterval(simFriendInterval);
+        removeUserLocation('sim_friend');
+        addSystemMessage('Friend (Simulated) stopped sharing location.');
+      }
+    }
+
+    // 6. Leaflet Map & Markers Management
+    function initMapIfNeeded() {
+      if (map) return;
+      map = L.map('map').setView([35.7245, -5.8931], 15);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+    }
+
+    function updateUserLocation(id, nickname, lat, lng, updatedAt) {
+      activeLocations[id] = { nickname, lat, lng, updatedAt };
+      updateMapUI();
+
+      if (map) {
+        if (mapMarkers[id]) {
+          mapMarkers[id].setLatLng([lat, lng]);
+          mapMarkers[id].setPopupContent(`<b>${nickname}</b><br>Last updated: ${updatedAt}`);
+        } else {
+          mapMarkers[id] = L.marker([lat, lng])
+            .addTo(map)
+            .bindPopup(`<b>${nickname}</b><br>Last updated: ${updatedAt}`)
+            .openPopup();
+        }
+        map.panTo([lat, lng]);
+      }
+    }
+
+    function removeUserLocation(id) {
+      delete activeLocations[id];
+      if (map && mapMarkers[id]) {
+        map.removeLayer(mapMarkers[id]);
+        delete mapMarkers[id];
+      }
+      updateMapUI();
+    }
+
+    function updateMapUI() {
+      const count = Object.keys(activeLocations).length;
+      document.getElementById('mapCount').textContent = count > 0 ? `(${count})` : '';
+      const notice = document.getElementById('mapNotice');
+      if (count > 0) {
+        notice.textContent = `Showing ${count} live location(s) • Real-time updates active`;
+      } else {
+        notice.textContent = 'Location sharing is OFF. Enable "Share my live location" or "+ Simulate Friend".';
+      }
+    }
+
+    // 7. Tab Switching & UI Helpers
+    function switchTab(tab) {
+      const chatView = document.getElementById('chatView');
+      const mapView = document.getElementById('mapView');
+      const btnChat = document.getElementById('btnChatTab');
+      const btnMap = document.getElementById('btnMapTab');
+
+      if (tab === 'chat') {
+        chatView.style.display = 'flex';
+        mapView.style.display = 'none';
+        btnChat.classList.add('active');
+        btnMap.classList.remove('active');
+      } else {
+        chatView.style.display = 'none';
+        mapView.style.display = 'block';
+        btnMap.classList.add('active');
+        btnChat.classList.remove('active');
+
+        initMapIfNeeded();
+        setTimeout(() => {
+          map.invalidateSize();
+          const users = Object.values(activeLocations);
+          if (users.length > 0) {
+            const last = users[users.length - 1];
+            map.setView([last.lat, last.lng], 15);
+            Object.entries(activeLocations).forEach(([id, u]) => {
+              updateUserLocation(id, u.nickname, u.lat, u.lng, u.updatedAt);
+            });
+          }
+        }, 100);
+      }
+    }
+
+    function renderMessage(msg, isMine) {
+      const div = document.createElement('div');
+      div.className = `message-bubble ${isMine ? 'sent' : 'received'}`;
+      div.innerHTML = `
+        ${!isMine ? `<div class="sender-name">${escapeHtml(msg.sender)}</div>` : ''}
+        <div class="message-text">${escapeHtml(msg.text)}</div>
+        <div class="message-time">${msg.time}</div>
+      `;
+      messagesList.appendChild(div);
+      messagesList.scrollTop = messagesList.scrollHeight;
+    }
+
+    function addSystemMessage(text) {
+      const div = document.createElement('div');
+      div.className = 'system-message';
+      div.textContent = text;
+      messagesList.appendChild(div);
+      messagesList.scrollTop = messagesList.scrollHeight;
+    }
+
+    function showError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = 'block';
+    }
+
+    function getCurrentTime(withSeconds = false) {
+      return new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(withSeconds ? { second: '2-digit' } : {})
+      });
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
