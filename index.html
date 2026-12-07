@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Live</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    :root {
+      --primary: #008069;
+      --accent: #25d366;
+      --bg-outer: #d1d7db;
+      --bg-chat: #efeae2;
+      --sent: #d9fdd3;
+      --received: #ffffff;
+      --panel: #f0f2f5;
+      --border: #d1d7db;
+      --text: #111b21;
+      --muted: #667781;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg-outer);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Login */
+    .login-wrap {
+      width: 100%;
+      min-height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(180deg, #00a884 32%, var(--bg-outer) 32%);
+      padding: 1rem;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 390px;
+      background: #fff;
+      padding: 1.75rem;
+      border-radius: 14px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .login-card h1 {
+      color: var(--primary);
+      font-size: 1.45rem;
+    }
+
+    .login-card p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
+    .login-card input {
+      padding: 0.78rem 0.9rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.98rem;
+      outline: none;
+    }
+
+    .login-card input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-primary {
+      padding: 0.85rem;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* App Shell */
+    .app-shell {
+      width: 100%;
+      max-width: 980px;
+      height: 100dvh;
+      background: #fff;
+      display: flex;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 34%;
+      min-width: 240px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+
+    .sidebar-top {
+      background: var(--panel);
+      padding: 0.75rem 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badge-live {
+      background: #dcfce7;
+      color: #166534;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.25rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .search-box {
+      padding: 0.55rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 0.55rem 0.85rem;
+      background: var(--panel);
+      border: none;
+      border-radius: 20px;
+      outline: none;
+      font-size: 0.9rem;
+    }
+
+    .contacts {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .contact {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .contact:hover,
+    .contact.active {
+      background: #f0fdf4;
+    }
+
+    .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .contact-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .contact-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Main Pane */
+    .main-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-chat);
+      min-width: 0;
+      height: 100%;
+    }
+
+    .chat-header {
+      background: var(--panel);
+      padding: 0.65rem 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+
+    .header-user {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      font-size: 1.05rem;
+      padding: 0.3rem 0.45rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .tabs button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 0.38rem 0.7rem;
+      border-radius: 18px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .tabs button.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .controls-bar {
+      background: #f8fafc;
+      padding: 0.48rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      flex-shrink: 0;
+    }
+
+    .controls-bar label {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .sim-btn {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: none;
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sim-btn.on {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Chat View */
+    .chat-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      padding: 0.9rem;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-height: 0;
+    }
+
+    .sys-msg {
+      align-self: center;
+      background: #e1f3fb;
+      color: #475569;
+      font-size: 0.75rem;
+      padding: 0.25rem 0.7rem;
+      border-radius: 8px;
+    }
+
+    .bubble {
+      max-width: 75%;
+      padding: 0.5rem 0.72rem;
+      border-radius: 9px;
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+      word-break: break-word;
+    }
+
+    .bubble.sent {
+      align-self: flex-end;
+      background: var(--sent);
+    }
+
+    .bubble.received {
+      align-self: flex-start;
+      background: var(--received);
+    }
+
+    .sender {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 0.12rem;
+    }
+
+    .time {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-align: left;
+      margin-top: 0.2rem;
+    }
+
+    audio {
+      height: 34px;
+      max-width: 225px;
+      margin-top: 0.2rem;
+    }
+
+    .composer {
+      background: var(--panel);
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .composer input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.6rem 0.9rem;
+      border: none;
+      border-radius: 20px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .mic-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1.05rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mic-btn.recording {
+      background: #dc2626;
+    }
+
+    .send-btn {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0.58rem 1rem;
+      border-radius: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Map View */
+    .map-view {
+      flex: 1;
+      position: relative;
+      background: #e2e8f0;
+      min-height: 0;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .map-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 0.38rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+      white-space: nowrap;
+    }
+
+    /* Call Overlay */
+    .call-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 20, 26, 0.94);
+      color: #fff;
+      z-index: 2000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.2rem;
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .call-avatar {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 700;
+    }
+
+    .hangup-btn {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 999px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    @media (max-width: 680px) {
+      .sidebar {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Login -->
+  <div class="login-wrap" id="loginWrap">
+    <form class="login-card" id="loginForm">
+      <h1>WhatsApp Live</h1>
+      <p>Ktbe smitek w l-code dyal l-room w bda nichan (wla 7ell 2 onglets b nefs l-code).</p>
+      <input type="text" id="nicknameInput" placeholder="Smitek (e.g. Sajid)" required />
+      <input type="text" id="roomInput" value="LIVE1" placeholder="Room Code" required />
+      <button type="submit" class="btn-primary">Dkhoul</button>
+    </form>
+  </div>
+
+  <!-- 2. Main App -->
+  <div class="app-shell hidden" id="appShell">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <strong id="meLabel">7issabi</strong>
+        <span class="badge-live">WhatsApp Live</span>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="7tich 3la contact..." />
+      </div>
+      <div class="contacts" id="contactsList">
+        <div class="contact active" data-name="Sadi9 L-Room" onclick="selectPeer('Sadi9 L-Room', 'Online')">
+          <div class="avatar">S</div>
+          <div>
+            <div class="contact-name">Sadi9 L-Room</div>
+            <div class="contact-sub">Chat & Live Map</div>
+          </div>
+        </div>
+        <div class="contact" data-name="Amine" onclick="selectPeer('Amine', 'Online')">
+          <div class="avatar" style="background:#0284c7;">A</div>
+          <div>
+            <div class="contact-name">Amine</div>
+            <div class="contact-sub">Contact</div>
+          </div>
+        </div>
+        <div class="contact" data-name="Sara" onclick="selectPeer('Sara', 'Last seen today')">
+          <div class="avatar" style="background:#e11d48;">S</div>
+          <div>
+            <div class="contact-name">Sara</div>
+            <div class="contact-sub">Contact</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="main-pane">
+      <header class="chat-header">
+        <div class="header-user">
+          <div class="avatar" id="peerAvatar">S</div>
+          <div>
+            <div class="contact-name" id="peerTitle">Sadi9 L-Room</div>
+            <div class="contact-sub" id="peerSub">Online</div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" class="icon-btn" title="Appel vocal" onclick="openCall('Appel vocal')">📞</button>
+          <button type="button" class="icon-btn" title="Appel video" onclick="openCall('Appel video')">📹</button>
+          <div class="tabs">
+            <button id="tabChat" class="active" onclick="setView('chat')">Chat</button>
+            <button id="tabMap" onclick="setView('map')">Map <span id="markerCount"></span></button>
+          </div>
+        </div>
+      </header>
+
+      <div class="controls-bar">
+        <label>
+          <input type="checkbox" id="shareLocCheck" />
+          <span>Partager ma position</span>
+        </label>
+        <label>
+          <input type="checkbox" id="mockGpsCheck" />
+          <span>Mock GPS</span>
+        </label>
+        <button type="button" class="sim-btn" id="simFriendBtn" onclick="toggleSimFriend()">+ Simuler ami</button>
+      </div>
+
+      <!-- Chat Tab -->
+      <div class="chat-view" id="chatView">
+        <div class="messages" id="messagesBox"></div>
+        <form class="composer" id="msgForm">
+          <input type="text" id="msgInput" placeholder="Ktbe message..." autocomplete="off" />
+          <button type="button" class="mic-btn" id="micBtn" title="Sjjel audio">🎤</button>
+          <button type="submit" class="send-btn">Sift</button>
+        </form>
+      </div>
+
+      <!-- Map Tab -->
+      <div class="map-view hidden" id="mapView">
+        <div class="map-banner" id="mapBanner">Location OFF • Ch3el "Partager ma position" wla "Simuler ami"</div>
+        <div id="map"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Call Modal -->
+  <div class="call-modal hidden" id="callModal">
+    <div id="callKind">Appel vocal</div>
+    <div class="call-avatar" id="callAvatar">S</div>
+    <h2 id="callPeer">Sadi9 L-Room</h2>
+    <p>En cours...</p>
+    <button type="button" class="hangup-btn" onclick="closeCall()">9t3 l-mokalama</button>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    const clientId = 'u_' + Math.random().toString(36).slice(2, 8);
+    let myName = '';
+    let roomCode = '';
+    let activePeer = 'Sadi9 L-Room';
+    let channel = null;
+
+    let watchId = null;
+    let mockTimer = null;
+    let simTimer = null;
+    let simActive = false;
+
+    let mediaRecorder = null;
+    let chunks = [];
+    let recording = false;
+
+    let map = null;
+    const locations = {};
+    const markers = {};
+
+    const loginWrap = document.getElementById('loginWrap');
+    const appShell = document.getElementById('appShell');
+    const messagesBox = document.getElementById('messagesBox');
+    const shareLocCheck = document.getElementById('shareLocCheck');
+    const mockGpsCheck = document.getElementById('mockGpsCheck');
+    const micBtn = document.getElementById('micBtn');
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      myName = document.getElementById('nicknameInput').value.trim();
+      roomCode = document.getElementById('roomInput').value.trim().toUpperCase();
+      if (!myName || !roomCode) return;
+
+      document.getElementById('meLabel').textContent = `${myName} • ${roomCode}`;
+      loginWrap.classList.add('hidden');
+      appShell.classList.remove('hidden');
+
+      channel = new BroadcastChannel('whatsapp_live_' + roomCode);
+      channel.onmessage = (ev) => onBusMessage(ev.data);
+
+      addSystem(`Dkhalti l-room "${roomCode}" b smit ${myName}`);
+      sendBus({ type: 'join', senderId: clientId, sender: myName });
+    });
+
+    function selectPeer(name, status) {
+      activePeer = name;
+      document.getElementById('peerTitle').textContent = name;
+      document.getElementById('peerSub').textContent = status;
+      document.getElementById('peerAvatar').textContent = name.charAt(0).toUpperCase();
+      document.querySelectorAll('.contact').forEach((el) => {
+        el.classList.toggle('active', el.dataset.name === name);
+      });
+    }
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('.contact').forEach((el) => {
+        const match = el.dataset.name.toLowerCase().includes(q);
+        el.style.display = match ? 'flex' : 'none';
+      });
+    });
+
+    document.getElementById('msgForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const payload = {
+        type: 'text',
+        senderId: clientId,
+        sender: myName,
+        text,
+        time: nowTime()
+      };
+      renderBubble(payload, true);
+      sendBus(payload);
+      input.value = '';
+
+      if (simActive) {
+        setTimeout(() => {
+          renderBubble({
+            type: 'text',
+            sender: 'Ami Simule',
+            text: `Wslni message dyalek: "${text}"`,
+            time: nowTime()
+          }, false);
+        }, 700);
+      }
+    });
+
+    micBtn.addEventListener('click', async () => {
+      if (!recording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          mediaRecorder = new MediaRecorder(stream);
+          chunks = [];
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data.size > 0) chunks.push(ev.data);
+          };
+          mediaRecorder.onstop = () => {
+            const blob = new Blob(chunks, { type: 'audio/webm' });
+            const url = URL.createObjectURL(blob);
+            renderBubble({
+              type: 'audio',
+              sender: myName,
+              audioUrl: url,
+              time: nowTime()
+            }, true);
+            stream.getTracks().forEach((t) => t.stop());
+          };
+          mediaRecorder.start();
+          recording = true;
+          micBtn.classList.add('recording');
+          micBtn.textContent = '⏹️';
+        } catch {
+          alert('Ma 9darnach nwslo l-mic.');
+        }
+      } else {
+        mediaRecorder.stop();
+        recording = false;
+        micBtn.classList.remove('recording');
+        micBtn.textContent = '🎤';
+      }
+    });
+
+    function onBusMessage(data) {
+      if (!data || data.senderId === clientId) return;
+      if (data.type === 'join') {
+        addSystem(`${data.sender} dkhoul l-room.`);
+        if (locations[clientId]) {
+          sendBus({ type: 'loc', senderId: clientId, ...locations[clientId] });
+        }
+      } else if (data.type === 'text') {
+        renderBubble(data, false);
+      } else if (data.type === 'loc') {
+        setLocation(data.senderId, data.name, data.lat, data.lng, data.updatedAt);
+      } else if (data.type === 'stop_loc') {
+        removeLocation(data.senderId);
+      }
+    }
+
+    function sendBus(data) {
+      if (channel) channel.postMessage(data);
+    }
+
+    shareLocCheck.addEventListener('change', () => {
+      if (shareLocCheck.checked) {
+        startSharing();
+      } else {
+        stopSharing(true);
+      }
+    });
+
+    mockGpsCheck.addEventListener('change', () => {
+      if (shareLocCheck.checked) {
+        stopSharing(false);
+        startSharing();
+      }
+    });
+
+    function startSharing() {
+      if (mockGpsCheck.checked) {
+        let lat = 35.7245;
+        let lng = -5.8931;
+        publishLoc(lat, lng);
+        mockTimer = setInterval(() => {
+          lat += (Math.random() - 0.45) * 0.0006;
+          lng += (Math.random() - 0.45) * 0.0006;
+          publishLoc(lat, lng);
+        }, 2500);
+        return;
+      }
+
+      if (!('geolocation' in navigator)) {
+        alert('L-navigateur ma fihch GPS, checki "Mock GPS".');
+        shareLocCheck.checked = false;
+        return;
+      }
+
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => publishLoc(pos.coords.latitude, pos.coords.longitude),
+        () => {
+          alert('GPS ma khddamch daba, checki "Mock GPS" bach t-testi.');
+          shareLocCheck.checked = false;
+          stopSharing(true);
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function publishLoc(lat, lng) {
+      const updatedAt = nowTime(true);
+      setLocation(clientId, `${myName} (Nta)`, lat, lng, updatedAt);
+      sendBus({ type: 'loc', senderId: clientId, name: myName, lat, lng, updatedAt });
+    }
+
+    function stopSharing(notify) {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+      if (mockTimer !== null) {
+        clearInterval(mockTimer);
+        mockTimer = null;
+      }
+      removeLocation(clientId);
+      if (notify) sendBus({ type: 'stop_loc', senderId: clientId });
+    }
+
+    window.addEventListener('beforeunload', () => stopSharing(true));
+
+    function toggleSimFriend() {
+      const btn = document.getElementById('simFriendBtn');
+      simActive = !simActive;
+      if (simActive) {
+        btn.classList.add('on');
+        btn.textContent = '✓ Ami actif';
+        let fLat = 35.7262;
+        let fLng = -5.8910;
+        setLocation('sim_1', 'Ami Simule', fLat, fLng, nowTime(true));
+        simTimer = setInterval(() => {
+          fLat += (Math.random() - 0.48) * 0.0006;
+          fLng += (Math.random() - 0.48) * 0.0006;
+          setLocation('sim_1', 'Ami Simule', fLat, fLng, nowTime(true));
+        }, 2500);
+      } else {
+        btn.classList.remove('on');
+        btn.textContent = '+ Simuler ami';
+        clearInterval(simTimer);
+        removeLocation('sim_1');
+      }
+    }
+
+    function setView(view) {
+      const isChat = view === 'chat';
+      document.getElementById('chatView').classList.toggle('hidden', !isChat);
+      document.getElementById('mapView').classList.toggle('hidden', isChat);
+      document.getElementById('tabChat').classList.toggle('active', isChat);
+      document.getElementById('tabMap').classList.toggle('active', !isChat);
+
+      if (!isChat) {
+        if (!map) {
+          map = L.map('map').setView([35.7245, -5.8931], 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap'
+          }).addTo(map);
+        }
+        setTimeout(() => {
+          map.invalidateSize();
+          Object.entries(locations).forEach(([id, u]) => {
+            setLocation(id, u.name, u.lat, u.lng, u.updatedAt);
+          });
+        }, 120);
+      }
+    }
+
+    function setLocation(id, name, lat, lng, updatedAt) {
+      locations[id] = { name, lat, lng, updatedAt };
+      refreshMapBanner();
+      if (!map) return;
+
+      const popup = `<b>${escapeHtml(name)}</b><br/>Akher update: ${updatedAt}`;
+      if (markers[id]) {
+        markers[id].setLatLng([lat, lng]).setPopupContent(popup);
+      } else {
+        markers[id] = L.marker([lat, lng]).addTo(map).bindPopup(popup).openPopup();
+      }
+      map.panTo([lat, lng]);
+    }
+
+    function removeLocation(id) {
+      delete locations[id];
+      if (map && markers[id]) {
+        map.removeLayer(markers[id]);
+        delete markers[id];
+      }
+      refreshMapBanner();
+    }
+
+    function refreshMapBanner() {
+      const count = Object.keys(locations).length;
+      document.getElementById('markerCount').textContent = count > 0 ? `(${count})` : '';
+      document.getElementById('mapBanner').textContent =
+        count > 0
+          ? `${count} position live active`
+          : 'Location OFF • Ch3el "Partager ma position" wla "Simuler ami"';
+    }
+
+    function renderBubble(msg, mine) {
+      const el = document.createElement('div');
+      el.className = `bubble ${mine ? 'sent' : 'received'}`;
+      const body =
+        msg.type === 'audio'
+          ? `<audio controls src="${msg.audioUrl}"></audio>`
+          : `<div>${escapeHtml(msg.text)}</div>`;
+      el.innerHTML = `
+        ${!mine ? `<div class="sender">${escapeHtml(msg.sender)}</div>` : ''}
+        ${body}
+        <div class="time">${msg.time}</div>
+      `;
+      messagesBox.appendChild(el);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+    }
+
+    function addSystem(text) {
+      const el = document.createElement('div');
+      el.className = 'sys-msg';
+      el.textContent = text;
+      messagesBox.appendChild(el);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+    }
+
+    function openCall(kind) {
+      document.getElementById('callKind').textContent = kind;
+      document.getElementById('callPeer').textContent = activePeer;
+      document.getElementById('callAvatar').textContent = activePeer.charAt(0).toUpperCase();
+      document.getElementById('callModal').classList.remove('hidden');
+    }
+
+    function closeCall() {
+      document.getElementById('callModal').classList.add('hidden');
+    }
+
+    function nowTime(withSec = false) {
+      return new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        ...(withSec ? { second: '2-digit' } : {})
+      });
+    }
+
+    function escapeHtml(s) {
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+  </script>
+</body>
+</html>
